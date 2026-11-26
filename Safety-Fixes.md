@@ -34,7 +34,7 @@ wine: Unhandled page fault on read access to FFFFFFFFFFFFFFFF
 Same for a truncated stream. On Linux the same file usually happens to hit the
 CRC check first and print `CRC error!`, which is why the bug is easy to miss.
 
-**Fixed** by checking `p` before the lookup:
+**Fixed** in 1.66 by checking `p` before the lookup:
 
 ```c
 if (p < 0 || p >= n) {
@@ -43,12 +43,41 @@ if (p < 0 || p >= n) {
 }
 ```
 
+In 2.1 this loop is gone: the inverse BWT is `libsais_unbwt`, which is also
+much faster. The decoder checks that the BWT index is in `1..n` and counts the
+byte frequencies itself as it decodes, and with those any damaged block makes
+libsais follow a permutation of `0..n`, so it cannot read or write outside its
+arrays. A damaged block decodes to wrong bytes, which the CRC rejects.
+
 ### A block size from the header was allocated unchecked
 
 The first block's length in the stream is used to allocate the decoder's
 buffers. A stream claiming a block of 2 GB would make the decoder try to
-allocate it. **Fixed**: the value is capped at 2047 MB (the encoder's own
-maximum) and anything larger is reported as corrupt.
+allocate it. **Fixed** in 1.66: the value is capped at 2047 MB (the encoder's
+own maximum) and anything larger is reported as corrupt.
+
+In 2.1 the cap is tighter for `BCM2` streams: their header states the block
+size the encoder used, and a block longer than that is refused before any
+memory is reserved for it:
+
+```console
+$ bcm -t crafted.bcm
+Corrupt input: block size 1048577 is out of range
+```
+
+### A damaged length kept the decoder running
+
+A cap on the block size is not enough when the input is a few hundred bytes
+and the length says 2 GB: the decoder used to keep running the model for as
+many bytes as the block claimed, reading past the end of the file (which
+returns nothing) and decoding garbage. One case, measured: a 506-byte BCM 1.x
+file that declared a 2047 MB block kept the 2.0 binary busy for more than two
+minutes, reserving up to 10 GB.
+
+**Fixed** in 2.1: a valid stream is read at most a few bytes past its end, so
+the decoder stops with `Unexpected end of file` once it has asked for more
+than 1024 bytes past the end. The same file is now rejected in 0.5 s, using
+11 MB.
 
 ### Unaligned loads in the CRC
 
@@ -88,20 +117,24 @@ failure status. **Fixed**: it reports and continues.
   whether a file is intact; it writes nothing.
 - **The format has no checksums per block.** That is 1.65's design and changing
   it would break compatibility, which is the one thing this line will not do.
-- **A malicious stream can still make the decoder allocate up to 2 GB** (one
-  block of 2047 MB, which needs about 10 GB of RAM with the `int` array). That
-  is the format's cost, not a bug; the cap stops anything larger.
+- **A stream that really holds a block of 2047 MB needs the memory for it**
+  (about 10 GB with the `int` array of the inverse BWT). That is the format's
+  cost, not a bug; the cap stops anything larger, and since 2.1 a stream that
+  only *claims* such a block, without the data, stops early (see above).
 
 ## The fuzzer
 
 `tests/fuzz-decoder.sh` damages a valid stream in five ways (flipped bit,
 random byte, truncation, a run of garbage, appended bytes), decodes each case
 and requires that the program either rejects it or produces exactly the
-original data, never a crash and never a wrong file accepted:
+original data, never a crash and never a wrong file accepted. A third argument
+picks the model the stream is written with:
 
 ```console
-$ sh tests/fuzz-decoder.sh ./bcm 300
-300 damaged streams: 238 rejected, 62 accepted with the correct output, 0 crashes
+$ sh tests/fuzz-decoder.sh ./bcm 300 2
+300 damaged streams: 240 rejected, 60 accepted with the correct output, 0 crashes
 ```
 
-It runs in CI under ASan+UBSan and was also run on real ARM64 hardware.
+For 2.1 it was run on each of `-m0`, `-m1` and `-m2`, also under ASan+UBSan,
+with no crash. It runs in CI under ASan+UBSan and was also run on real ARM64
+hardware.

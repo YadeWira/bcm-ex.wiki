@@ -5,13 +5,14 @@ transform, then codes it with a binary context model. That gives sizes close to
 bzip2's with a much stronger model — on [enwik8](http://mattmahoney.net/dc/text.html)
 it lands near 7-Zip's Ultra setting on text.
 
-bcm-ex is the same compressor with a build that works today, a container that
-can carry filters, and the ability to read everything BCM 1.x wrote.
+bcm-ex is that compressor with a build that works today, a container that
+can carry filters, a choice of models for the bytes after the BWT, and the
+ability to read everything BCM 1.x wrote.
 
 ## Build
 
 You need a C++11 compiler and a C compiler. Nothing else: `libsais` is in the
-repository.
+repository, and OpenMP (for threads) is used if the compiler has it.
 
 ```sh
 git clone https://github.com/YadeWira/bcm-ex
@@ -27,7 +28,7 @@ make check
 
 ```console
 $ ./bcm -V
-bcm-ex 2.0 (writes BCM2, reads BCM 1.x, libsais 2.12.2)
+bcm-ex 2.1 (writes BCM2, reads BCM 1.x, libsais 2.12.2)
 ```
 
 ## Compress and decompress
@@ -56,7 +57,7 @@ when the name does not end in `.bcm`).
 ```
 
 A larger block means a better ratio and more memory (roughly 5 bytes of RAM per
-input byte in the block, plus the block itself). The block size is recorded in
+input byte in the block, plus the model's tables). The block size is recorded in
 the stream, so decompression needs no option: `bcm -d` reads a `-b100` file
 without being told.
 
@@ -67,7 +68,31 @@ On [enwik8](http://mattmahoney.net/dc/text.html) (100,000,000 bytes):
 | GZIP -9 | 36,445,248 |
 | BZIP2 -9 | 29,008,758 |
 | 7-Zip Ultra | 24,864,804 |
-| BCM -b100 | 20,789,667 |
+| BCM 1.65 -b100 | 20,789,667 |
+| bcm-ex 2.1 -b100 | 20,577,437 |
+| bcm-ex 2.1 -m2 -b100 | 20,533,317 |
+
+## Model
+
+`-m` chooses how the bytes are coded after the BWT. The default is fine for
+almost everything:
+
+```sh
+./bcm file                 # -m1: logistic mixing, the default
+./bcm -m2 file             # stronger: ~0.2-0.4% smaller, about twice as slow
+./bcm -m0 file             # BCM's model: ~3x faster, larger, readable by bcm-ex 2.0
+```
+
+On enwik8 with `-b100`, `-m1` takes about 30 s each way, `-m2` about 54 s and
+`-m0` about 10-11 s. The model is recorded in the stream, so `bcm -d` needs no
+option. See [Command line](Command-Line#the-model) and
+[Benchmarks](Benchmarks).
+
+## Threads
+
+`-j#` sets the threads used for the BWT and its inverse (default 4, `-j0` one
+per processor). The output is identical with any number of threads; only the
+time changes. The models themselves run on one thread.
 
 ## Verify a file
 

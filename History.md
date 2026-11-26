@@ -69,6 +69,35 @@ change is either outside the compressed data or a fix that only affects input
 - `tests/compat165/` records 1.65 streams so reading them is checked without
   wine or the original binary.
 
+**2.1**
+
+- **Two new models, chosen by the method byte** that 2.0 reserved and always
+  wrote as 0. `-m1` (method 1, `src/cm1.h`, the default) and `-m2` (method 2,
+  `src/cm2.h`) are logistic-mixing models written for the BWT output: a flag
+  for "same as the previous byte" first, then the byte bit by bit. Over
+  Silesia with 100 MB blocks `-m1` writes 45,059,460 bytes and `-m2`
+  44,894,070, against 45,848,916 for BCM 2.03 and 46,105,798 for bcm-ex 2.0;
+  both are smaller than 2.03 on all 12 files and on enwik8. They are slower:
+  about 30 s and 54 s on enwik8, against 11 s for `-m0`.
+- **`-m0` is BCM's model**, and writes what 2.0 wrote, byte for byte.
+- **The container is unchanged.** A 2.0 decoder refuses method 1 or 2
+  (`Unsupported method`); 2.1 reads methods 0, 1 and 2 and BCM 1.x, and
+  refuses any other method.
+- **Threads** (`-j#`, default 4): the BWT and its inverse use libsais'
+  OpenMP code, and with several blocks the BWT of the next block overlaps the
+  model of the current one. The output does not depend on the thread count.
+  The models run on one thread.
+- **A faster inverse BWT.** `libsais_unbwt` replaces the binary search per
+  byte that 1.65 used. With `-m0 -b100`, enwik8 decompresses in 9.6 s against
+  19 s for 2.0 (11.9 s with `-j1`), and compresses in 11.4 s against 15 s.
+- **Damaged input stops sooner.** A block longer than the header's block size
+  is refused before anything is allocated, and the decoder stops when it reads
+  far past the end of its input. A 506-byte BCM 1.x file that declared a
+  2047 MB block kept 2.0 decoding garbage for more than two minutes, reserving
+  up to 10 GB; 2.1 reports it in 0.5 s, using 11 MB.
+- The last line, `X -> Y in Z sec`, shows wall-clock time.
+- The Makefile detects OpenMP; `OPENMP=0` and `OPENMP=1` force it off or on.
+
 ## Credits
 
 BCM is Ilya Muravyov's work, and this line would not exist without it. The

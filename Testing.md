@@ -1,6 +1,6 @@
 # Testing
 
-Four suites, each answering a different question. All of them run in CI on
+Five suites, each answering a different question. All of them run in CI on
 every push and they need nothing but a POSIX shell and the binary under test
 (Python 3 for the fuzzer).
 
@@ -9,7 +9,7 @@ make check                              # the first three below
 sh tests/run-tests.sh ./bcm             # behaviour of the program
 sh tests/check-libsais.sh               # the vendored BWT still matches
 sh tests/check-compat.sh ./bcm          # reads BCM 1.65; writes BCM2
-sh tests/fuzz-decoder.sh ./bcm 300      # damaged streams do not crash
+sh tests/fuzz-decoder.sh ./bcm 300 [M]  # damaged streams do not crash (M: model 0, 1, 2)
 sh tests/check-cross.sh                 # every cross build writes the same bytes
 ```
 
@@ -21,19 +21,32 @@ Windows and macOS, on a native binary and on a cross-built one.
 - **Inputs of every shape**: empty, one byte, text, a long run, all 256 symbols,
   incompressible random, and a file full of CRLF and `0x1A`.
 - **Round trip** on each of them, at the default block size and at `-b1` (which
-  forces multi-block streams).
+  forces multi-block streams), with each of the three models.
+- **Each model's stream is pinned**: the digest of one `-m0`, one `-m1` and
+  one `-m2` stream of a generated text must match a recorded value, so any
+  change in what an encoder writes fails here, not just a broken round trip.
+  The `-m0` value is what bcm-ex 2.0 wrote.
 - **`-t`** accepts intact files and writes nothing.
 - **The container**: the stream must start with `BCM2`, the method byte must be
-  0, and the size must be in the expected range.
+  1 by default, 0 with `-m0` and 2 with `-m2`, and the size must be in the
+  expected range. `-m3` is refused, and a stream whose method byte is patched
+  to an unknown value is rejected.
+- **Threads**: a multi-block file compressed with `-j1`, `-j2`, `-j3` and
+  `-j0` must give the same bytes, and decode with each of them.
 - **Damage is reported**: one flipped bit, a truncated stream and a foreign file
-  must each exit 1.
+  must each exit 1. So must hand-crafted block headers (an index of 0, an index
+  past the block, a negative index, a block longer than the header's block
+  size, an absurd block, a block shorter than its data), which the script
+  writes directly because the first two values of a stream are coded at
+  p = 0.5.
 - **The command line**: `-h`/`-V` exit 0, no arguments and unknown options exit 1,
-  `-b0` and an absurd `-b` are rejected, `-9` is accepted, an existing output
-  file is left alone when the answer is `n`, the derived output names work.
+  `-b0` and an absurd `-b` are rejected, so are `-jx` and `-j9999`, `-9` is
+  accepted, an existing output file is left alone when the answer is `n`, the
+  derived output names work.
 - **Pipes** when the shell can move binary data, which it cannot on MSYS: the
   script checks that first and says so instead of failing.
 
-Currently 88 checks.
+Currently 173 checks.
 
 ## `check-libsais.sh`: the BWT did not change
 
@@ -66,16 +79,20 @@ rejected or decode to exactly the original data. A crash, a hang or a wrong file
 accepted is a failure.
 
 ```console
-$ sh tests/fuzz-decoder.sh ./bcm 300
-300 damaged streams: 238 rejected, 62 accepted with the correct output, 0 crashes
+$ sh tests/fuzz-decoder.sh ./bcm 300 2
+300 damaged streams: 240 rejected, 60 accepted with the correct output, 0 crashes
 ```
+
+The third argument is the model the seed stream is written with (`0`, `1` or
+`2`; without it, the default `-m1`). For 2.1 it was run on all three, also
+under ASan+UBSan, with 0 crashes.
 
 Cases are accepted when the damage lands in bytes the format never reads (the
 encoder's final padding, bytes after the end marker). The script checks that
 those really decode to the original, so "accepted" can never mean "silently
 wrong".
 
-This is the test that found the `ptr[-1]` read. It runs in CI under
+This is the test that found the `ptr[-1]` read in 1.65's inverse BWT. It runs in CI under
 ASan+UBSan, where the same bug would be a hard error instead of a page fault
 on one platform and a lucky CRC error on another.
 
@@ -84,15 +101,29 @@ on one platform and a lucky CRC error on another.
 Builds every target the host has a toolchain for — Windows x64 and x86 with
 mingw-w64, Linux i386, Linux ARM64 — runs each (under wine, qemu or natively),
 and requires that all of them compress a sample to the same MD5 as the native
-build and can decode it. Targets whose toolchain is absent are skipped with a
-message, so it works on a laptop and in CI alike.
+build, **with each of the three models**, and decode the native streams.
+Targets whose toolchain is absent are skipped with a message, so it works on a
+laptop and in CI alike.
 
 ```console
 $ sh tests/check-cross.sh
-reference: 62c62dc7943a2737c20a7e05a567e4fc (1109 bytes)
+reference -m0: ...
+reference -m1: ...
+reference -m2: ...
 ...
-all 8 cross-build checks passed (4 binaries built)
+all 24 cross-build checks passed (4 binaries built)
 ```
+
+This is what backs the claim that the mixing models write the same bytes on
+every platform: the x86_64 builds run the models' SSE2 code, the i386 and
+ARM64 builds the plain C++ code next to it, and all of them must agree.
+
+## On real Windows
+
+The cross check runs the `.exe` files under wine. For 2.1 they were also run
+on a real Windows 7 SP1 and a real Windows 10: both `.exe` files, the three
+models, `-j1` and `-j4`, each writing the same bytes as the Linux build and
+decoding its own output, 92/92 checks on each system.
 
 ## What CI adds
 

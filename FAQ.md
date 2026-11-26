@@ -11,6 +11,27 @@ main thing bcm-ex 2 keeps, and the thing BCM 2.03 dropped: it answers
 No. v2 writes the `BCM2` container, which 1.x does not know. If you need
 byte-identical output to 1.65, use bcm-ex 1.66.1.
 
+**Can bcm-ex 2.0 read what 2.1 writes?**
+
+Only with `-m0`. By default 2.1 writes method 1 (`-m1`), and `-m2` writes
+method 2; 2.0 knows only method 0 and answers `Unsupported method 1` instead of
+decoding with the wrong model. `bcm -m0` writes exactly what 2.0 wrote. The
+other direction always works: 2.1 reads every 2.0 file.
+
+**Which `-m` should I use?**
+
+The default, `-m1`, unless you have a reason:
+
+- `-m1`: 1.7% smaller than BCM 2.03 over Silesia, about 30 s for enwik8 in
+  each direction.
+- `-m2`: another 0.2-0.4% smaller, about twice the time of `-m1` and about
+  110 MB more memory. Worth it for archives you write once and keep.
+- `-m0`: BCM's model, 1-2.3% larger than `-m1` but around three times
+  faster, and readable by bcm-ex 2.0.
+
+The choice is stored in the file, so `bcm -d` never needs it. See
+[Benchmarks](Benchmarks).
+
 **Do the two "BCM2" formats match: bcm-ex and BCM 2.03?**
 
 No. They share the magic and nothing else; neither reads the other. See
@@ -20,35 +41,42 @@ No. They share the magic and nothing else; neither reads the other. See
 
 No. The block size is stored in the stream. `bcm -d file.bcm` is enough.
 
-**Why is a 30-byte file 40 bytes after compression?**
+**Why is a 30-byte file 40-odd bytes after compression?**
 
-The stream is arithmetic-coded from the first byte and has a 4-byte magic, so
-small files grow a little. That is 1.65's format; changing it would break the
-compatibility that this line exists for.
+The `BCM2` header takes 10 bytes, and each block carries a 32-bit length, a
+32-bit BWT index, then the end marker and a 32-bit CRC, all coded at p = 0.5.
+A 30-byte file comes out at 41 to 43 bytes depending on the model. The block
+stream is 1.65's layout; it is kept so the same decoder reads both formats.
 
 **Which block size should I use?**
 
-`-b` trades memory for ratio. The default is 16 MB (about 84 MB of RAM); `-b100`
-is about 500 MB and gives the best ratio BCM can. Above `-b100` the gains are
-small. See [Getting started](Getting-Started).
+`-b` trades memory for ratio. The default is 16 MB; on enwik8 that takes
+167 MB of RAM with `-m1`, against 554 MB for `-b100`, which gives the best
+ratio. Above `-b100` the gains are small. See [Getting started](Getting-Started)
+and [Benchmarks](Benchmarks).
 
 **Is it multithreaded?**
 
-No. BCM 1.65 is single-threaded and this line does not change the compressor.
-The multi-threaded entry point of libsais was measured on 16 MB blocks and came
-out **slower** (0.25x to 0.46x on this machine), so it is not used. Parallelism
-would have to be across independent blocks, which would change the stream, so
-it is out of scope.
+Partly, since 2.1. `-j#` (default 4, `-j0` one per processor) runs the BWT and
+its inverse on several threads through libsais' OpenMP code, and with more
+than one block the BWT of the next block runs while the model codes the
+current one. The models themselves run on one thread, and they are most of the
+time with `-m1` and `-m2`, so the threads help `-m0` most. The output is the
+same with any number of threads; coding independent blocks in parallel would
+change the stream, and is not done.
 
-**Why does decompression take longer than compression on some files?**
+**Why does decompression take about as long as compression?**
 
-Decompressing has to run the model for every bit and then invert the BWT, and
-the inverse in this format is a serial pointer walk. It is the same in 1.65;
-the [benchmarks](Benchmarks) table has the numbers.
+The model is symmetric: decoding runs the same predictions for every bit as
+encoding did, and with `-m1` and `-m2` that is most of the time. Up to 2.0 the
+inverse BWT was also slow (a binary search per byte); 2.1 uses libsais'
+inverse, and with `-m0 -b100` enwik8 decompresses in 9.6 s against 19 s for
+2.0. The [benchmarks](Benchmarks) have the numbers.
 
 **Can I use it for random or already-compressed data?**
 
-You can, but it will expand it by about 0.4%. Use it for text, source code,
+You can, but it will expand it a little: on 8 MB of random bytes, by 0.45%
+with `-m0` and 0.11% with `-m1` or `-m2`. Use it for text, source code,
 logs, and structured data; that is where the context model pays off.
 
 **Does it handle files larger than 2 GB?**
@@ -79,14 +107,17 @@ is binary, and bcm itself switches its standard streams to binary mode. Use
 
 **Does it run on Windows 7?**
 
-Yes, both x86 and x64, and it was tested there: mingw-w64 with
-`_WIN32_WINNT=0x0601`, no newer API, statically linked so there is no
-redistributable to install.
+Yes, both x86 and x64, and it was tested there, along with Windows 10:
+mingw-w64 with `_WIN32_WINNT=0x0601`, statically linked so there is no
+redistributable to install. The `.exe` files import only `KERNEL32` and
+`msvcrt`. Since 2.1 the 32-bit one uses `GetThreadId`, which needs Vista, so
+Windows 7 SP1 stays the minimum.
 
 **Can I build it with MSVC?**
 
-Probably — the code is C++11 with no POSIX dependency outside `platform.h` —
-but no MSVC build is tested. The releases are mingw-w64.
+Probably — the code is C++11 with no POSIX dependency outside `platform.h`,
+and the models have MSVC branches for their SSE2 code — but no MSVC build is
+tested. The releases are mingw-w64.
 
 **Why is libsais vendored instead of linked from the system?**
 

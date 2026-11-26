@@ -40,16 +40,36 @@ project no longer does. What replaced it is the reading direction.
 
 If you need byte-identical output to BCM 1.65, pin bcm-ex 1.66.1.
 
+## 2.1 and 2.0
+
+bcm-ex 2.1 keeps the `BCM2` container as it is and gives meaning to the method
+byte, which 2.0 reserved and always wrote as 0:
+
+- **2.1 reads everything 2.0 wrote.** A 2.0 file is method 0, which 2.1 still
+  decodes with the same model.
+- **2.1 with `-m0` writes what 2.0 wrote**, byte for byte. That is pinned in
+  `tests/run-tests.sh` by the digest of a stream.
+- **2.0 cannot read 2.1's default output.** `-m1` and `-m2` write method 1 and
+  2, and 2.0 answers `Unsupported method 1` (or `2`) rather than decoding
+  them with the wrong model. Use `-m0` when a 2.0 decoder has to read the
+  file.
+- A method that 2.1 does not know (3 and up) is refused the same way, so a
+  later model will not be decoded by mistake.
+
 ## Who can read what
 
-| | BCM 1.65 | bcm-ex 1.x | **bcm-ex 2.0** | BCM 2.03 |
-|---|:--:|:--:|:--:|:--:|
-| BCM 1.65 writes | ✓ | ✓ | **✓** | ✗ |
-| bcm-ex 1.x writes (`BCM!`) | ✓ | ✓ | **✓** | ✗ |
-| **bcm-ex 2.0 writes (`BCM2`)** | ✗ | ✗ | **✓** | ✗ |
-| BCM 2.03 writes (`BCM2`, theirs) | ✗ | ✗ | ✗ | ✓ |
+Rows are what wrote the file, columns what reads it:
 
-The two `BCM2` formats are **not** the same format. bcm-ex 2.0 and BCM 2.03
+| | BCM 1.65 | bcm-ex 1.x | bcm-ex 2.0 | **bcm-ex 2.1** | BCM 2.03 |
+|---|:--:|:--:|:--:|:--:|:--:|
+| BCM 1.65 (`BCM!`) | ✓ | ✓ | ✓ | **✓** | ✗ |
+| bcm-ex 1.x (`BCM!`) | ✓ | ✓ | ✓ | **✓** | ✗ |
+| bcm-ex 2.0 (`BCM2`, method 0) | ✗ | ✗ | ✓ | **✓** | ✗ |
+| **bcm-ex 2.1 `-m0`** (method 0) | ✗ | ✗ | ✓ | **✓** | ✗ |
+| **bcm-ex 2.1 `-m1`, `-m2`** (method 1, 2) | ✗ | ✗ | ✗ | **✓** | ✗ |
+| BCM 2.03 (`BCM2`, theirs) | ✗ | ✗ | ✗ | ✗ | ✓ |
+
+The two `BCM2` formats are **not** the same format. bcm-ex 2 and BCM 2.03
 share the magic and the idea of a header, nothing else: their payloads have no
 byte in common and neither can read the other. Naming it `BCM2` was a mistake
 worth flagging; see the note at the end of [Format](Format).
