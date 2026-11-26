@@ -55,7 +55,10 @@ change is either outside the compressed data or a fix that only affects input
 
 ## Credits
 
-BCM is Ilya Muravyov's work, and this line would not exist without it. BCM in
+BCM is Ilya Muravyov's work, and this line would not exist without it. The
+copyright holders, upstream contributors and the maintainer of this line are
+listed in
+[AUTHORS](https://github.com/YadeWira/bcm-ex/blob/master/AUTHORS). BCM in
 turn stands on:
 
 - **libsais**, Ilya Grebnov's suffix array construction library, which is what
