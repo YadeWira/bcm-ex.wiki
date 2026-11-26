@@ -1,0 +1,68 @@
+# History
+
+## BCM
+
+BCM is Ilya Muravyov's BWT-based file compressor, first released in 2008 and
+last published as **1.65 in May 2021**
+([FS-make-simple/bcm](https://github.com/FS-make-simple/bcm)). It is a
+"big brother of bzip2": the same Burrows-Wheeler transform and move-to-front-free
+design, but with a much stronger binary context model and an arithmetic coder
+instead of Huffman coding, which is where the extra 8-9% over bzip2 comes from.
+
+Its releases added mostly the dependency on a faster suffix-array constructor:
+
+| Version | Change |
+| --- | --- |
+| 1.40, 1.50 | the compressor as it is today |
+| 1.51, 1.60 | follow libsais |
+| 1.65 | libsais 2.2.0, `-lsais` from the system |
+
+After 1.65 the project stopped. The source still compiles with a 2021 toolchain,
+but it expects `libsais` installed system-wide, its Windows build was an MSVC
+project, and the code has the rough edges of a compressor written before
+fuzzing was routine: see [Safety fixes](Safety-Fixes).
+
+## bcm-ex
+
+This line starts at 1.65 with one rule: **the stream does not change**. Every
+change is either outside the compressed data or a fix that only affects input
+1.65 mishandled.
+
+**1.66** (first release)
+
+- `src/platform.h`: 64-bit file offsets on 32-bit targets (including Windows),
+  `stat`/`utime` wrappers, and binary mode for the standard streams, which
+  Windows does not set by default.
+- `libsais` 2.12.2 vendored and linked statically, so `make` has no
+  precondition. Checked that it produces the same BWT as the version 1.65 used
+  (`tests/check-libsais.sh`), and the same streams as the official binary
+  (`tests/check-compat.sh`).
+- Bounds check in the inverse BWT. The original read `ptr[-1]` on a damaged
+  stream, which page-faults on Windows; the official `bcm.exe` 1.65 does crash
+  on a corrupted or truncated file.
+- A block length from the header is capped instead of allocated blindly.
+- Unaligned loads in the CRC replaced with byte assembly (undefined behaviour
+  in C++, a fault on strict-alignment targets).
+- Command line: `-` for standard input and output, `-t` to verify without
+  writing, `-h`/`--help`, `-V`/`--version`. Everything 1.65 accepted is still
+  accepted with the same meaning, including the ignored `-9`.
+- A failure to copy the input timestamps is a warning, not `exit(1)`.
+- Tests: round-trip suite, byte-for-byte compatibility against the official
+  1.65 values, libsais BWT check, a decoder fuzzer and a cross-build check that
+  all targets write the same bytes.
+- Builds: Linux x86_64/i386/ARM64, Windows x86/x64 (Windows 7 SP1+), macOS
+  arm64.
+
+## Credits
+
+BCM is Ilya Muravyov's work, and this line would not exist without it. BCM in
+turn stands on:
+
+- **libsais**, Ilya Grebnov's suffix array construction library, which is what
+  makes the BWT affordable (Apache-2.0 with LLVM exceptions).
+- **Yuta Mori** and **Matt Mahoney**, whose work on suffix sorting and context
+  modelling shaped the design.
+- **Eugene Shelwien**, **Alexander Rhatushnyak**, **Przemyslaw Skibinski**,
+  **Malcolm Taylor** and **LovePimple**, credited by the original author.
+
+The upstream README keeps the full list of acknowledgements.
