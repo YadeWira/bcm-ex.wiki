@@ -53,6 +53,22 @@ change is either outside the compressed data or a fix that only affects input
 - Builds: Linux x86_64/i386/ARM64, Windows x86/x64 (Windows 7 SP1+), macOS
   arm64.
 
+**2.0**
+
+- **New container, `BCM2`.** Four-byte magic, a flags byte, a method byte and the
+  block size, then the same block stream as before, so the model and the coder
+  are reused unchanged. This breaks the byte-for-byte compatibility with 1.65
+  that 1.66.1 had; see [Compatibility](Compatibility).
+- **Reads `BCM!`.** Everything BCM 1.65 and bcm-ex 1.x wrote still decodes,
+  which BCM 2.03 does not do.
+- **x86 BCJ filter** (`-x`, `-x+`, `-x-`), applied per block with carried state,
+  chosen from the data. −15.8% on executables, better than the 2.03 filter on
+  the same file.
+- **LZP stage implemented and left off.** It is reversible and tested, but
+  measured against the BWT it loses on every sample, so the encoder picks none.
+- `tests/compat165/` records 1.65 streams so reading them is checked without
+  wine or the original binary.
+
 ## Credits
 
 BCM is Ilya Muravyov's work, and this line would not exist without it. The

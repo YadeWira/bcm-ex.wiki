@@ -7,8 +7,9 @@ bcm [options] infile [outfile]
 | Option | Meaning |
 | --- | --- |
 | `-b#` | block size in MB, 1 to 2047 (default 16) |
-| `-d` | decompress |
+| `-d` | decompress (reads `BCM2` and the `BCM!` of 1.x) |
 | `-t` | test: decompress, verify the CRC, write nothing |
+| `-x` | x86 filter: `-x+` always, `-x-` never, `-x` decide from the data (default) |
 | `-f` | overwrite the output without asking |
 | `-h`, `--help` | usage, exit 0 |
 | `-V`, `--version` | version, exit 0 |
@@ -35,6 +36,20 @@ With no `outfile`:
 
 Nothing is written to standard output except a requested stream: messages and
 progress go to standard error.
+
+## The x86 filter
+
+By default `bcm` looks at the input and applies the filter only when it is
+worth it: it pays on machine code (−15.8% on a Windows DLL) and costs a
+fraction of a percent elsewhere. Two flags override the decision when you know
+better:
+
+```sh
+bcm -x+ file        # always filter, even if the data does not look like code
+bcm -x- file        # never filter
+```
+
+The choice is recorded in the stream, so decompressing never needs the flag.
 
 ## What 1.65 did
 

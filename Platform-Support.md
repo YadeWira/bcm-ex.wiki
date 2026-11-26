@@ -5,7 +5,7 @@ source builds everywhere, with the conditionals confined to `src/platform.h`.
 
 ## What is built and tested
 
-| Target | Compiler | Test suite | Byte-compatible with 1.65 | Notes |
+| Target | Compiler | Test suite | Reads 1.x | Notes |
 | --- | --- | --- | --- | --- |
 | Linux x86_64 | gcc, clang | 87/87 | yes | also with ASan+UBSan and `-Werror` |
 | Linux i386 | gcc `-m32` | 87/87 | yes | 2.2 GB file verified |
@@ -14,9 +14,8 @@ source builds everywhere, with the conditionals confined to `src/platform.h`.
 | Windows x86 | mingw-w64 | 87/87 | yes | run on a real Windows 7 SP1 |
 | macOS arm64 | Apple clang | 87/87 | yes | CI only; not run on a Mac by the author yet |
 
-"Byte-compatible" means the binary's output was compared with the recorded
-output of the official `bcm.exe` 1.65, not merely round-tripped. See
-[Compatibility](Compatibility).
+"Reads 1.x" means the binary decoded the streams recorded from the official
+`bcm.exe` 1.65. See [Compatibility](Compatibility).
 
 The Windows binaries were additionally checked on **Windows 7 SP1 Ultimate
 (6.1.7601)**, both widths: a text file and a 388,890-byte file full of CRLF and

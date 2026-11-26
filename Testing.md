@@ -8,7 +8,7 @@ every push and they need nothing but a POSIX shell and the binary under test
 make check                              # the first three below
 sh tests/run-tests.sh ./bcm             # behaviour of the program
 sh tests/check-libsais.sh               # the vendored BWT still matches
-sh tests/check-compat.sh ./bcm          # byte-identical to BCM 1.65
+sh tests/check-compat.sh ./bcm          # reads BCM 1.65; writes BCM2
 sh tests/fuzz-decoder.sh ./bcm 300      # damaged streams do not crash
 sh tests/check-cross.sh                 # every cross build writes the same bytes
 ```
@@ -23,9 +23,8 @@ Windows and macOS, on a native binary and on a cross-built one.
 - **Round trip** on each of them, at the default block size and at `-b1` (which
   forces multi-block streams).
 - **`-t`** accepts intact files and writes nothing.
-- **The format is frozen**: `hello, bcm-ex\n` compressed at `-b1` must be 35
-  bytes with MD5 `a154148a4b182db7aaae76a08f6db53c`, the value `bcm.exe` 1.65
-  produces.
+- **The container**: the stream must start with `BCM2`, the method byte must be
+  0, and the size must be in the expected range.
 - **Damage is reported**: one flipped bit, a truncated stream and a foreign file
   must each exit 1.
 - **The command line**: `-h`/`-V` exit 0, no arguments and unknown options exit 1,
@@ -34,7 +33,7 @@ Windows and macOS, on a native binary and on a cross-built one.
 - **Pipes** when the shell can move binary data, which it cannot on MSYS: the
   script checks that first and says so instead of failing.
 
-Currently 87 checks.
+Currently 88 checks.
 
 ## `check-libsais.sh`: the BWT did not change
 
@@ -44,17 +43,20 @@ compiles a small probe against the vendored source and checks the BWT of
 `banana_bandana_banana` byte by byte. If libsais is ever updated, this says
 whether the output can change before the compatibility suite does.
 
-## `check-compat.sh`: byte-identical to 1.65
+## `check-compat.sh`: reads everything 1.x wrote
 
-Regenerates a corpus (empty, one byte, text, a run, all symbols, random),
-compresses each at `-b1` and compares size **and MD5** with values recorded
-from the official `bcm.exe` 1.65. Those values must never be updated: a failure
-means the format changed.
+Decodes the streams recorded in `tests/compat165/` — produced by the official
+`bcm.exe` 1.65 — and requires the original bytes back, plus `-t` accepting
+them. Then it checks that our own `BCM2` output round-trips, that the header is
+what it claims, and that the x86 filter engages on a PE file and not otherwise.
 
 ```console
 $ sh tests/check-compat.sh ./bcm
-all 21 compatibility checks passed (byte-identical to BCM 1.65)
+all 18 checks passed (reads BCM 1.65; writes BCM2)
 ```
+
+The recorded streams stay in the repository so this needs neither wine nor a
+copy of the original binary.
 
 ## `fuzz-decoder.sh`: nothing crashes
 

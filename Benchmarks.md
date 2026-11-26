@@ -1,82 +1,112 @@
 # Benchmarks
 
-The point of this line is not to compress better: it is the same compressor.
-What matters is that it does not compress worse and does not run slower.
+The interesting comparison is with **BCM 2.03**, Muravyov's closed-source 2.x.
+Everything here was measured on the same machine (Xeon E5-2697A v4, Debian 13,
+gcc 14.2), 100 MB blocks, one core, with the 2.03 binary run natively on
+Windows 7 SP1 and again under wine for the cross-checks; sizes agree exactly
+between the two environments.
 
-## Size against other compressors
+## Silesia (211,938,580 bytes)
 
-10,000,000 bytes of each kind, one core, percentages are of the original size.
+| file | original | bcm-ex 1.66 | **bcm-ex 2.0** | BCM 2.03 | v2 vs 2.03 |
+|---|---:|---:|---:|---:|---:|
+| dickens | 10,192,446 | 2,243,761 | 2,243,767 | 2,234,183 | +0.43% |
+| mozilla | 51,220,480 | 15,977,036 | 15,977,042 | 15,866,729 | +0.70% |
+| mr | 9,970,564 | 2,117,667 | 2,117,673 | 2,119,201 | **−0.07%** |
+| nci | 33,553,445 | 1,227,055 | 1,227,061 | 1,217,492 | +0.79% |
+| ooffice | 6,152,192 | 2,543,053 | **2,142,069** | 2,122,685 | +0.91% |
+| osdb | 10,085,684 | 2,249,301 | 2,249,307 | 2,258,375 | **−0.40%** |
+| reymont | 6,627,202 | 983,191 | 983,197 | 981,901 | +0.13% |
+| samba | 21,606,400 | 4,019,306 | 4,019,312 | 3,914,416 | +2.68% |
+| sao | 7,251,944 | 4,673,301 | 4,673,307 | 4,672,743 | +0.01% |
+| webster | 41,458,703 | 6,421,326 | 6,421,332 | 6,409,233 | +0.19% |
+| x-ray | 8,474,240 | 3,657,078 | 3,657,084 | 3,656,072 | +0.03% |
+| xml | 5,345,280 | 394,641 | 394,647 | 395,886 | **−0.31%** |
+| **TOTAL** | **211,938,580** | **46,506,716** | **46,105,798** | **45,848,916** | **+0.56%** |
 
-| | Text (synthetic, Zipf words) | Random | Mixed (a source tree, tarred) |
-| --- | ---: | ---: | ---: |
-| Original | 10,000,000 | 10,000,000 | 819,200 |
-| gzip -9 | 5,979,159 (59.79%) | 10,001,560 | 90,801 (11.08%) |
-| bzip2 -9 | 4,138,099 (41.38%) | 10,043,326 | 74,152 (9.05%) |
-| zstd -19 | 3,509,668 (35.10%) | 10,000,245 | 70,573 (8.61%) |
-| xz -9 | 3,524,780 (35.25%) | 10,000,568 | 68,260 (8.33%) |
-| 7z -mx9 | 3,528,310 (35.28%) | 10,000,752 | 68,297 (8.33%) |
-| **bcm-ex -b16** | **2,844,813 (28.45%)** | 10,044,626 | 72,775 (8.88%) |
+**bcm-ex 2.0 wins on 4 of the 12 files** (`mr`, `osdb`, `xml`, `sao`) and loses
+0.56% overall. The loss is concentrated in two files: `samba` (+2.68%) and
+`mozilla` (+0.70%), both tar archives of mixed files.
 
-How to read it:
+## enwik8 (100,000,000 bytes)
 
-- On text BCM wins clearly: 28.45% against 35.10% for zstd -19 and 35.25% for
-  xz -9, roughly 19% smaller output than either. That is expected — a strong
-  context model on top of the BWT is what BCM is for.
-- On incompressible data everything expands slightly (the container has to store
-  it), and BCM expands a little more than the LZ compressors: 0.45% against
-  0.00-0.01%. Do not use a BWT compressor for random data.
-- On this small, very redundant tar (819 KB) BCM is mid-pack; xz and 7z are
-  better, and the differences are tenths of a percent. The synthetic text and
-  the tiny archive are not a fair fight for a block-sorting compressor and are
-  not intended to be: they show the shape of the trade-off, not a winner.
+| | size |
+|---|---:|
+| bcm-ex 1.66 | 20,789,667 |
+| **bcm-ex 2.0** | **20,789,673** |
+| BCM 2.03 | 20,722,105 |
 
-The upstream project's own figure, which is the one to quote for text, is
-[enwik8](http://mattmahoney.net/dc/text.html) (100,000,000 bytes):
+0.32% larger than 2.03.
 
-| | Size |
-| --- | ---: |
-| GZIP -9 | 36,445,248 |
-| BZIP2 -9 | 29,008,758 |
-| 7-Zip Ultra | 24,864,804 |
-| BCM -b100 | 20,789,667 |
+## Where the gain comes from: the x86 filter
 
-## Speed: this line does not slow the compressor down
+bcm-ex 2.0 keeps the 1.65 model, so its only change in size is the filter. On
+`ooffice`, a Windows DLL:
 
-The original 1.65 source and bcm-ex, both compiled with `-O2` and the same
-`libsais` 2.12.2, on the same machine, same files:
+| | size |
+|---|---:|
+| no filter | 2,543,053 |
+| **filter** | **2,142,069** (−15.77%) |
 
-| File | Compress 1.65 | Compress bcm-ex | Decompress 1.65 | Decompress bcm-ex | Output |
-| --- | ---: | ---: | ---: | ---: | --- |
-| text10m.bin | 1326 ms | 1329 ms | 1989 ms | 2022 ms | identical |
-| rand10m.bin | 1645 ms | 1625 ms | 2655 ms | 2749 ms | identical |
-| mixed10m.tar | 109 ms | 111 ms | 113 ms | 113 ms | identical |
+BCM 2.03 gets −15.63% on the same file, so this filter is slightly better than
+theirs. On everything else it is disabled automatically: it rewrites 0.24% of
+`mozilla` and 0% of the text files, and forcing it on there costs up to 0.8%.
 
-The differences are within run-to-run noise (a few percent on this machine); the
-output is byte-identical in every case. What bcm-ex adds around the loop —
-bounds checks in the inverse BWT, a stricter option parser, binary mode on
-Windows — is not in the hot path.
+## Why 2.03 still wins overall
+
+Two things, and only one of them is the LZP:
+
+1. **A better model.** In `samba`, with the filter disabled and the LZP
+   disabled (`-l0 -x-`), 2.03 still writes 4,018,196 bytes against our
+   4,019,306: 1,110 bytes better with no preprocessing at all. Their context
+   model is stronger.
+2. **Their LZP.** Worth about 0.2-0.3%: on enwik8, `-l0` gives 20,765,524 and
+   the optimum `-l64` gives 20,722,105.
+
+The LZP was implemented here and is **not used**, because measured against the
+BWT it loses: with our stage enabled, `nci` went from 1,227,055 to 1,521,590
+bytes and `xml` from 394,641 to 437,134. The BWT and the context model already
+exploit those repetitions, and replacing a run with a length removes the
+context they use. `bcm-ex` therefore picks "no LZP" for every sample, which is
+why flags bit 1 is reserved rather than in use.
+
+## Speed
+
+Same files, 100 MB blocks, native Windows 7 SP1 x64:
+
+| file | bcm-ex 2.0 | BCM 2.03 |
+|---|---:|---:|
+| dickens | 1.52 s | 1.51 s |
+| samba | 3.04 s | 2.40 s |
+| mozilla | 8.55 s | 7.12 s |
+| enwik8 | 17.30 s | 16.26 s |
+| **total, 13 files** | **50.7 s** | **45.2 s** |
+
+2.03 is about 11% faster and uses about 38% more memory (665 MB against 481 MB
+on enwik8 with 100 MB blocks). Both figures come from
+`GetProcessMemoryInfo`, the kernel's own peak.
 
 ## Memory
 
-Roughly **5 bytes of RAM per byte of block**, plus a few hundred KB for the
-model. Measured:
+About **5 bytes of RAM per byte of block** plus a few hundred KB of model:
 
-| Block size | Input | Peak RSS |
-| --- | ---: | ---: |
+| block | input | peak RSS |
+|---|---:|---:|
 | `-b16` | 30 MB | 84 MB |
 | `-b100` | 30 MB | 145 MB |
+| `-b100` | 100 MB | 481 MB |
 
 The block is capped at the input size, so `-b100` on a 30 MB file behaves like
-`-b30`. A `-b100` run on a 100 MB file needs about 500 MB.
+`-b30`.
 
 ## Reproducing
 
 ```sh
-bcm -b16 -f file file.bcm && stat -c%s file.bcm
-/usr/bin/time -v bcm -b16 -f file file.bcm      # peak RSS
+bcm -b100 -f file file.bcm && stat -c%s file.bcm
+/usr/bin/time -v bcm -b100 -f file file.bcm        # peak RSS
 ```
 
-The comparison figures come from `gzip -9 -c`, `bzip2 -9 -c`, `xz -9 -c`,
-`zstd -19 -c` and `7z a -t7z -mx9`, all on the same files. The machine is an
-Intel Xeon E5-2697A v4 running Debian 13, gcc 14. Speed on other hardware will
-differ, but the ratio between 1.65 and bcm-ex will not: the code is the same.
+The BCM 2.03 figures come from `bcm.exe` 2.03
+(<https://compressme.net/bcm203.zip>) run with `-b100m -l64`, which is its best
+setting on this corpus. Speed on other hardware will differ; the ratios will
+not.

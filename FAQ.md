@@ -1,9 +1,20 @@
 # FAQ
 
-**Is a file from bcm-ex compatible with bcm 1.65?**
+**Can bcm-ex read my old .bcm files?**
 
-Yes, byte for byte, in both directions. Same input and block size produces the
-same file. See [Compatibility](Compatibility).
+Yes. Everything BCM 1.65 and bcm-ex 1.x wrote decodes byte for byte. That is the
+main thing bcm-ex 2 keeps, and the thing BCM 2.03 dropped: it answers
+`BCM1 is not supported`. See [Compatibility](Compatibility).
+
+**Can bcm 1.65 read what bcm-ex 2 writes?**
+
+No. v2 writes the `BCM2` container, which 1.x does not know. If you need
+byte-identical output to 1.65, use bcm-ex 1.66.1.
+
+**Do the two "BCM2" formats match: bcm-ex and BCM 2.03?**
+
+No. They share the magic and nothing else; neither reads the other. See
+[Format](Format).
 
 **Do I have to pass `-b` when decompressing?**
 

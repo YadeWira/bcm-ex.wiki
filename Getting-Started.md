@@ -5,7 +5,8 @@ transform, then codes it with a binary context model. That gives sizes close to
 bzip2's with a much stronger model — on [enwik8](http://mattmahoney.net/dc/text.html)
 it lands near 7-Zip's Ultra setting on text.
 
-bcm-ex is the same compressor with a build that works today.
+bcm-ex is the same compressor with a build that works today, a container that
+can carry filters, and the ability to read everything BCM 1.x wrote.
 
 ## Build
 
@@ -26,7 +27,7 @@ make check
 
 ```console
 $ ./bcm -V
-bcm-ex 1.66.1 (stream format BCM 1.65, libsais 2.12.2)
+bcm-ex 2.0 (writes BCM2, reads BCM 1.x, libsais 2.12.2)
 ```
 
 ## Compress and decompress
@@ -102,5 +103,5 @@ with `-b`.
 
 - [Building](Building) for every platform and for cross-compiling.
 - [Command line](Command-Line) for the rest of the options.
-- [Compatibility](Compatibility) for what "byte-identical to 1.65" means and
-  how it is verified.
+- [Compatibility](Compatibility) for what v2 keeps (reading 1.x) and what it
+  gives up (1.x cannot read v2).

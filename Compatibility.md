@@ -1,72 +1,72 @@
 # Compatibility
 
-The promise of this line is one sentence long: **a `.bcm` file is a `.bcm`
-file**. Anything that writes the format writes the same bytes, and anything
-that reads it accepts the same bytes.
+Version 2 changed what this project promises. This page says exactly what it
+keeps and what it gives up, because the two are not the same thing.
 
-## What is guaranteed
+## What v2 keeps
 
-- **bcm-ex writes what BCM 1.65 writes.** For the same input and the same block
-  size, the output is byte-for-byte identical.
-- **Both read each other.** A file from bcm-ex decodes with `bcm` 1.65 and the
-  other way round, including files compressed with `-b100`.
-- **No format version bump.** The four-byte magic is still `BCM!` and there is
-  no version field to interpret: the stream bcm-ex writes is the stream 1.65
-  defined, so older decoders keep working by construction.
+**Every `BCM!` stream ever written can still be read.** Files from BCM 1.65 and
+from bcm-ex 1.x decode to the original bytes, byte for byte, and `-t` verifies
+them.
 
-## How it is checked
-
-`tests/check-compat.sh` regenerates a corpus of inputs with every interesting
-shape — empty, one byte, text, a long run, all 256 symbols, incompressible
-random — compresses each at `-b1` and compares the result with **size and MD5
-recorded from the official `bcm.exe` 1.65**. Those values must never be
-updated:
+That is checked on every push against streams recorded from the official
+`bcm.exe` 1.65, kept in `tests/compat165/` so the test needs neither wine nor a
+copy of the original binary:
 
 ```console
 $ sh tests/check-compat.sh ./bcm
-all 21 compatibility checks passed (byte-identical to BCM 1.65)
+all 18 checks passed (reads BCM 1.65; writes BCM2)
 ```
 
-A failure there means the format changed, and the script says so.
+BCM 2.03 does **not** do this. Give it any 1.x file and it answers:
 
-The values were produced with
-[bcm.exe 1.65](https://github.com/FS-make-simple/bcm/releases/download/1.65/bcm.exe)
-under wine. Independently, a 120,000,000-byte file compressed with `-b100` was
-compared with the same `bcm.exe`: identical.
+```
+file.bcm: BCM1 is not supported
+```
 
-`tests/check-libsais.sh` covers the other half of the risk. BCM 1.65 linked
-`libsais` 2.2.0 and bcm-ex vendors 2.12.2, which is only safe because the BWT
-those versions construct is the same; the script checks that directly instead
-of assuming it, so a future update of libsais says immediately whether the
-stream would change.
+and patching the magic to `BCM2` gives `Corrupt input`, so there is no 1.x
+decoder inside it: only the refusal. Every 2.0x version behaves the same.
 
-`tests/check-cross.sh` checks that this holds across builds: the Windows
-binaries, the i386 one and the ARM64 one all compress a sample to the same MD5
-as the native build, and each of them decodes it.
+## What v2 gives up
 
-## What did change
+**It no longer writes streams that BCM 1.65 can read.** The output starts with
+`BCM2` and carries a header that 1.x does not understand. This is the price of
+adding a preprocessing stage and a method field, and it is the same trade BCM
+itself made when it went from 1.65 to 2.00.
 
-Nothing in the stream. Everything else:
+bcm-ex 1.66 wrote byte-identical output to BCM 1.65. That property is gone, and
+`check-compat.sh` no longer tests it, because it would be testing something the
+project no longer does. What replaced it is the reading direction.
 
-| | BCM 1.65 | bcm-ex |
-| --- | --- | --- |
-| `libsais` | 2.2.0, `-lsais` from the system | 2.12.2, vendored and static |
-| Linux x86 / x86_64 / ARM64 | source tarball, build took work | built and tested |
-| Windows x86 / x64 | one prebuilt `.exe`, MSVC project | mingw-w64, Windows 7 SP1+, both widths |
-| macOS arm64 | — | built and tested |
-| Files > 2 GB on 32-bit | `fseeko64`/`stat64` not portable | 64-bit offsets everywhere |
-| Damaged input | read `ptr[-1]`, crash on Windows | reported, exit 1 |
-| Standard input / output | — | `-` |
-| Verify without writing | — | `-t` |
-| `--help`, `--version` | — | `-h`, `-V` |
-| Input timestamps copied | yes, `exit(1)` if that fails | yes, warning if that fails |
+If you need byte-identical output to BCM 1.65, pin bcm-ex 1.66.1.
 
-The block size range and the messages for a bad `-b` are 1.65's, so a script
-that relies on them keeps working. `-9` and the other level numbers are still
-accepted and ignored, because 1.65 accepted them and ignored them too.
+## Who can read what
+
+| | BCM 1.65 | bcm-ex 1.x | **bcm-ex 2.0** | BCM 2.03 |
+|---|:--:|:--:|:--:|:--:|
+| BCM 1.65 writes | ✓ | ✓ | **✓** | ✗ |
+| bcm-ex 1.x writes (`BCM!`) | ✓ | ✓ | **✓** | ✗ |
+| **bcm-ex 2.0 writes (`BCM2`)** | ✗ | ✗ | **✓** | ✗ |
+| BCM 2.03 writes (`BCM2`, theirs) | ✗ | ✗ | ✗ | ✓ |
+
+The two `BCM2` formats are **not** the same format. bcm-ex 2.0 and BCM 2.03
+share the magic and the idea of a header, nothing else: their payloads have no
+byte in common and neither can read the other. Naming it `BCM2` was a mistake
+worth flagging; see the note at the end of [Format](Format).
+
+## The old promise, for reference
+
+Up to 1.66.1 this project could say:
+
+> For the same input and block size, bcm-ex writes exactly the same bytes as
+> bcm 1.65.
+
+That was verified with size and MD5 of recorded streams, and it is why
+`libsais` is pinned and why `tests/check-libsais.sh` exists. All of that history
+is still in the repository and in the tags; it is simply no longer the promise
+of the current version.
 
 ## Upstream
 
-The `master` branch is BCM 1.65 as published, with these changes on top. The
-upstream repository is kept as a remote (`upstream`), so new commits there can
-be merged; the tests are what decide whether a merge is safe.
+The upstream repository is kept as a remote (`upstream`). BCM 1.65 is imported
+in this repository's history, and the tests decide whether a change is safe.
