@@ -17,7 +17,7 @@ unchanged**.
   instead of trusted. See [Safety fixes](Safety-Fixes).
 - **Files past 2 GB on 32-bit builds**, including the Windows ones.
 
-Current release: **[v1.66](https://github.com/YadeWira/bcm-ex/releases/tag/v1.66)**.
+Current release: **[v1.66.1](https://github.com/YadeWira/bcm-ex/releases/tag/v1.66.1)**.
 
 ## Pages
 

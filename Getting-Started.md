@@ -26,7 +26,7 @@ make check
 
 ```console
 $ ./bcm -V
-bcm-ex 1.66 (stream format BCM 1.65, libsais 2.12.2)
+bcm-ex 1.66.1 (stream format BCM 1.65, libsais 2.12.2)
 ```
 
 ## Compress and decompress
