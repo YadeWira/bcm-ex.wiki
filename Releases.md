@@ -1,0 +1,13 @@
+# Releases
+
+Newest first. "Format" says whether streams written by that version can be
+read by the one before it. Every version reads everything earlier versions
+wrote. The details of each release are in [History](History#bcm-ex).
+
+| Version | Date | What changed | Format |
+| --- | --- | --- | --- |
+| [2.1.1](https://github.com/YadeWira/bcm-ex/releases/tag/v2.1.1) | 2026-12-02 | The output can no longer be the input (`bcm -f a a` destroyed it); no overwrite prompt without a terminal; usage errors exit 2; `-d` without `.bcm` asks for the output name | `BCM2` unchanged; same bytes as 2.1 |
+| [2.1](https://github.com/YadeWira/bcm-ex/releases/tag/v2.1) | 2026-11-26 | Two mixing models, `-m1` (default) and `-m2`, smaller than BCM 2.03 on every Silesia file; `libsais_unbwt` (2x faster decompression); `-j#` threads; forged headers refused sooner | `BCM2` unchanged; methods 1 and 2 are new, 2.0 refuses them. `-m0` is what 2.0 wrote |
+| [2.0](https://github.com/YadeWira/bcm-ex/releases/tag/v2.0) | 2026-11-26 | New `BCM2` container with a method byte and filters; automatic x86 filter (−15.8% on executables); still reads every `BCM!` stream | **changed**: 1.x cannot read `BCM2` |
+| [1.66.1](https://github.com/YadeWira/bcm-ex/releases/tag/v1.66.1) | 2026-11-26 | Fixes the release build (the Windows binaries); compressor unchanged from 1.66 | `BCM!`, as 1.65 |
+| [1.66](https://github.com/YadeWira/bcm-ex/releases/tag/v1.66) | 2026-11-26 | First release: builds on current systems, vendored libsais, safety fixes for damaged input, `-t`, `-` for pipes | `BCM!`, as 1.65 |

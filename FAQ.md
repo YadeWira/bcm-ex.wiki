@@ -4,7 +4,7 @@
 
 Yes. Everything BCM 1.65 and bcm-ex 1.x wrote decodes byte for byte. That is the
 main thing bcm-ex 2 keeps, and the thing BCM 2.03 dropped: it answers
-`BCM1 is not supported`. See [Compatibility](Compatibility).
+`BCM1 is not supported`. See [Compatibility and format](Compatibility-and-format).
 
 **Can bcm 1.65 read what bcm-ex 2 writes?**
 
@@ -35,7 +35,7 @@ The choice is stored in the file, so `bcm -d` never needs it. See
 **Do the two "BCM2" formats match: bcm-ex and BCM 2.03?**
 
 No. They share the magic and nothing else; neither reads the other. See
-[Format](Format).
+[Format](Compatibility-and-format#format).
 
 **Do I have to pass `-b` when decompressing?**
 
@@ -52,7 +52,7 @@ stream is 1.65's layout; it is kept so the same decoder reads both formats.
 
 `-b` trades memory for ratio. The default is 16 MB; on enwik8 that takes
 167 MB of RAM with `-m1`, against 554 MB for `-b100`, which gives the best
-ratio. Above `-b100` the gains are small. See [Getting started](Getting-Started)
+ratio. Above `-b100` the gains are small. See [Compression levels](Compression-levels)
 and [Benchmarks](Benchmarks).
 
 **Is it multithreaded?**
@@ -130,3 +130,14 @@ still produces the same BWT.
 
 BCM is Apache-2.0 and libsais is Apache-2.0 with LLVM exceptions, so yes. See
 `LICENSE` and `third_party/libsais/LICENSE`.
+
+**Where do I report a bug, and what should I include?**
+
+Open an issue at
+[github.com/YadeWira/bcm-ex/issues](https://github.com/YadeWira/bcm-ex/issues).
+Include the output of `bcm -V`, the platform (system and 32 or 64 bits), the
+exact command line, what you expected and what happened, and the exit status
+(`echo $?`, or `echo %errorlevel%` on Windows). For a stream that does not
+decode, attach it if it is small and not private, or say how it was made
+(version, options). A crash or a hang on a damaged file is always a bug: the
+decoder must refuse bad input with exit 1.

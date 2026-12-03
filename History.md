@@ -20,7 +20,7 @@ Its releases added mostly the dependency on a faster suffix-array constructor:
 After 1.65 the project stopped. The source still compiles with a 2021 toolchain,
 but it expects `libsais` installed system-wide, its Windows build was an MSVC
 project, and the code has the rough edges of a compressor written before
-fuzzing was routine: see [Safety fixes](Safety-Fixes).
+fuzzing was routine: see [Safety and robustness](Safety-and-robustness).
 
 ## bcm-ex
 
@@ -58,7 +58,7 @@ change is either outside the compressed data or a fix that only affects input
 - **New container, `BCM2`.** Four-byte magic, a flags byte, a method byte and the
   block size, then the same block stream as before, so the model and the coder
   are reused unchanged. This breaks the byte-for-byte compatibility with 1.65
-  that 1.66.1 had; see [Compatibility](Compatibility).
+  that 1.66.1 had; see [Compatibility and format](Compatibility-and-format).
 - **Reads `BCM!`.** Everything BCM 1.65 and bcm-ex 1.x wrote still decodes,
   which BCM 2.03 does not do.
 - **x86 BCJ filter** (`-x`, `-x+`, `-x-`), applied per block with carried state,

@@ -110,22 +110,7 @@ the code: the few POSIX calls (seek, stat, utime) are in `src/platform.h`.
 
 ## What the source is
 
-| File | What it is |
-| --- | --- |
-| `src/bcm.cpp` | the compressor: BCM's model (method 0), arithmetic coder, container, threads, command line |
-| `src/cm1.h` | the method 1 model, logistic mixing (`-m1`, the default) |
-| `src/cm2.h` | the method 2 model, logistic mixing with more contexts (`-m2`) |
-| `src/cm1_tables.h` | fixed tables shared by both mixing models |
-| `src/x86f.h` | the x86 BCJ filter |
-| `src/lzp.h` | the LZP stage, implemented and tested but not used |
-| `src/platform.h` | the only place with `#ifdef _WIN32`: 64-bit offsets, `stat`, `utime`, binary standard streams |
-| `third_party/libsais/` | libsais 2.12.2, unmodified, Apache-2.0 with LLVM exceptions |
-
-The source is deliberately C++11 and has no dependencies beyond the C library
-(and OpenMP, when present), so it builds with old toolchains. The mixing
-models use SSE2 intrinsics on x86 when the compiler targets SSE2, and plain
-C++ elsewhere; the two compute the same values, so the output does not depend
-on which one was built.
+See [Source layout](Source-layout).
 
 ## Cleaning
 
