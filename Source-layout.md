@@ -2,7 +2,9 @@
 
 | File | What it is |
 | --- | --- |
-| `src/bcm.cpp` | the compressor: BCM's model (method 0), arithmetic coder, container, threads, command line |
+| `src/bcm.cpp` | the compressor: BCM's model (method 0), arithmetic coder, container, threads |
+| `src/cli.h` | the command line (since 2.2): commands, options, atomic writes, verify, messages, progress, `info`, `bench`, `selftest` |
+| `src/sys.h` | the operating system (since 2.2): UTF-8 paths and wide APIs on Windows, exclusive create, rename without replacing, fsync, cancel handler, console colour and width |
 | `src/cm1.h` | the method 1 model, logistic mixing (`-m1`, the default) |
 | `src/cm2.h` | the method 2 model, logistic mixing with more contexts (`-m2`) |
 | `src/cm1_tables.h` | fixed tables shared by both mixing models |

@@ -7,6 +7,7 @@ every push and they need nothing but a POSIX shell and the binary under test
 ```sh
 make check                              # the first three below
 sh tests/run-tests.sh ./bcm             # behaviour of the program
+sh tests/cli-tests.sh ./bcm             # the command line (since 2.2)
 sh tests/check-libsais.sh               # the vendored BWT still matches
 sh tests/check-compat.sh ./bcm          # reads BCM 1.65; writes BCM2
 sh tests/fuzz-decoder.sh ./bcm 300 [M]  # damaged streams do not crash (M: model 0, 1, 2)
@@ -47,6 +48,33 @@ Windows and macOS, on a native binary and on a cross-built one.
   script checks that first and says so instead of failing.
 
 Currently 173 checks.
+
+## `cli-tests.sh`: the command line keeps its contract
+
+Since 2.2, 122 black-box checks of the c-ex command line, on the same
+platforms as `run-tests.sh`:
+
+- **Commands and the classic syntax**: `a`, `x`, `t` and their 1.65 forms
+  (`bcm FILE`, `-d`, `-t`, combined `-m2b1f`) give the same files; a file
+  named `a` is reached with `./a` or `--`; options work after the files.
+- **Exit status**: 2 for every usage error (unknown options, values out of
+  range, three files without `--multiple`, `-o` with several inputs); 1 for
+  file errors; a failing file in a list does not stop the others.
+- **Writes**: no temporary file is left after success, after a damaged stream
+  or after SIGTERM (exit 143, no output); a refused output is untouched; the
+  output can never be the input; `--clean-temps` removes a stale temporary.
+- **Verify and limits**: `a` reports `verified` and `--no-verify` does not;
+  `--dry-run` writes nothing; `--max-output` and `--max-memory` refuse and
+  leave no file; `--output-dir` both ways.
+- **Streams**: `--stdout` warns that it is not verified, `--stdout --verify`
+  writes the same stream, standard input to standard output round-trips.
+- **`info`, `--json`, `bench`, `selftest`**, and the presentation: colour only
+  with `--color=always` or a terminal, `-q` and `-qq` silent.
+
+`bcm selftest` itself runs on the user's machine: it compresses five generated
+samples with each model, decodes them, and compares the CRC-32 of each stream
+with the value pinned in `src/cli.h`, so a build that writes different bytes
+says so (exit 3).
 
 ## `check-libsais.sh`: the BWT did not change
 

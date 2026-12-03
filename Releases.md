@@ -6,6 +6,7 @@ wrote. The details of each release are in [History](History#bcm-ex).
 
 | Version | Date | What changed | Format |
 | --- | --- | --- | --- |
+| 2.2.0 | unreleased | The c-ex command line: `a`, `x`, `t`, `info`, `bench`, `selftest`; atomic writes (temporary file, fsync, rename); compression verified by decoding; several files per run; `-o`, `--output-dir`, `--stdout`, `--max-memory`, `--max-output`, `--json`, `-q`, progress bar; exit 3 for internal errors. The classic syntax still works | `BCM2` unchanged; same bytes as 2.1 |
 | [2.1.1](https://github.com/YadeWira/bcm-ex/releases/tag/v2.1.1) | 2026-12-02 | The output can no longer be the input (`bcm -f a a` destroyed it); no overwrite prompt without a terminal; usage errors exit 2; `-d` without `.bcm` asks for the output name | `BCM2` unchanged; same bytes as 2.1 |
 | [2.1](https://github.com/YadeWira/bcm-ex/releases/tag/v2.1) | 2026-11-26 | Two mixing models, `-m1` (default) and `-m2`, smaller than BCM 2.03 on every Silesia file; `libsais_unbwt` (2x faster decompression); `-j#` threads; forged headers refused sooner | `BCM2` unchanged; methods 1 and 2 are new, 2.0 refuses them. `-m0` is what 2.0 wrote |
 | [2.0](https://github.com/YadeWira/bcm-ex/releases/tag/v2.0) | 2026-11-26 | New `BCM2` container with a method byte and filters; automatic x86 filter (−15.8% on executables); still reads every `BCM!` stream | **changed**: 1.x cannot read `BCM2` |

@@ -143,13 +143,14 @@ hardware.
 
 | Case | What happens |
 | --- | --- |
-| The output exists, no `-f` | on a terminal, asks `Overwrite (y/n)?` (anything but `y` leaves it alone, exit 1); without a terminal, or with the data on standard input, refused at once with exit 1 (since 2.1.1; 2.1 read the answer from standard input) |
+| The output exists, no `-f` | on a terminal, asks `Overwrite (y/n)?` (anything but `y` leaves it alone, exit 1); without a terminal, or with the data on standard input, refused at once with exit 1 (since 2.1.1; 2.1 read the answer from standard input). A file that appears while bcm runs is not replaced either: the final rename refuses it |
 | The output is the input (same name, hard link, symlink, or standard input redirected from it) | refused with exit 1, also with `-f` (since 2.1.1; 2.1 truncated the input) |
-| The run is interrupted, or the disk fills | the output is left partial under its final name: writes are **not atomic yet** |
-| Writing to a pipe | no temporary file, nothing to clean |
-
-Atomic writes (a temporary file, `fsync` and `rename`) are planned with the
-common c-ex command line.
+| The run is interrupted (Ctrl+C, kill), or the disk fills | no file under the final name (since 2.2). The data goes to `.NAME.PID.bcmtmp` beside the output, is fsynced, then renamed, and the directory is fsynced. Ctrl+C, SIGTERM and SIGHUP delete the temporary file; after a `kill -9` or a power cut, `--clean-temps` removes it later |
+| The compressor wrote a wrong stream | caught before the rename: `a` decodes the new stream and compares it with the input (since 2.2; `--no-verify` skips it). Exit 3, nothing kept |
+| A damaged stream is decompressed | the CRC-32 fails before the rename: no output file, exit 1 (up to 2.1.1 a partial output was left) |
+| The output is a device or a FIFO (`/dev/null`, `NUL`) | written in place: no temporary file and no rename, so the device is never replaced by a file (since 2.2) |
+| The input changes while it is compressed | detected by its size and modification time; exit 1, nothing kept |
+| Writing to a pipe | no temporary file, nothing to clean. A reader that goes away (`| head`) ends bcm with exit 141, and a staging file of `--stdout --verify` is deleted. `x --stdout` warns when a CRC error comes after data was already written |
 
 ## What it does not do
 
@@ -157,9 +158,11 @@ common c-ex command line.
   record.
 - **Authenticate.** The CRC-32 detects accidental damage. It is not a
   signature: anyone can write a valid stream with any content.
-- **Limit memory on request.** Decoding reserves what the header's block size
+- **Guess limits for you.** Decoding reserves what the header's block size
   needs (about 5 bytes per byte of block plus the model), bounded by the
-  2047 MB maximum.
+  2047 MB maximum. For untrusted files, `--max-memory=SIZE` refuses a stream
+  that needs more before anything is reserved, and `--max-output=SIZE` stops a
+  stream that decodes to more than SIZE (since 2.2).
 
 Found a crash, a hang or a file that does not round-trip? See
 [where to report a bug](FAQ).

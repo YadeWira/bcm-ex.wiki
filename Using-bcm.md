@@ -1,49 +1,139 @@
 # Using bcm
 
+> This page describes bcm-ex 2.2, not released yet. Release 2.1.1 understands only the classic syntax (`bcm [-d|-t] infile [outfile]`).
+
 ```
-bcm [options] infile [outfile]
+bcm [command] [options] FILE...
+bcm [options] infile [outfile]          # the classic syntax, unchanged
 ```
+
+Since 2.2, bcm follows the command line shared by the c-ex family; the full
+reference is [doc/CLI.md](https://github.com/YadeWira/bcm-ex/blob/master/doc/CLI.md).
+Everything BCM 1.65 accepted still works.
+
+## Commands
+
+| Command | What it does | Classic form |
+| --- | --- | --- |
+| `a FILE...` | compress to `FILE.bcm`; the default with no command | `bcm FILE` |
+| `x FILE.bcm...` | decompress to `FILE` | `bcm -d FILE.bcm` |
+| `t FILE.bcm...` | decode in memory, check the CRC-32, write nothing | `bcm -t FILE.bcm` |
+| `info FILE...` | format, model, filter, block size, memory needed to decode | none |
+| `bench FILE...` | compress and decompress through a temporary file, report speeds | none |
+| `selftest` | built-in samples through all three models, each stream compared with the one this version must write | none |
+| `-V`, `--version` | version, compiler, architecture, OpenMP, SIMD, system | |
+| `-h`, `--help` | help; `bcm x --help` for one command | |
+
+There is no `list`: a `.bcm` holds one file and does not store its name.
+
+If the first bare argument is a command name, it is the command. A file named
+`a`, `x`, `t`, `info`, `bench` or `selftest` is given as `./a` or after `--`:
+
+```sh
+bcm a -- a          # compresses the file "a"
+bcm ./x             # compresses the file "x"
+```
+
+## Options
+
+Options go anywhere on the line, before or after the files; `--` ends them.
+Short options combine as in 1.65 (`-m2b100f`). BCM's own options take their
+value glued (`-b16`); the new ones take it apart (`-o FILE`, `--threads 8` or
+`--threads=8`). On Windows, bcm expands wildcards such as `*.bcm` itself.
 
 | Option | Meaning |
 | --- | --- |
+| `-m0`, `-m1`, `-m2` | model: BCM's, mixing (default), strong mixing |
 | `-b#` | block size in MB, 1 to 2047 (default 16) |
-| `-d` | decompress (reads `BCM2` and the `BCM!` of 1.x) |
-| `-m#` | model: `-m1` mixing (default), `-m2` stronger mixing, `-m0` BCM's model |
-| `-j#` | threads for the BWT and its inverse, 1 to 256, `-j0` one per processor (default 4) |
-| `-t` | test: decompress, verify the CRC, write nothing |
-| `-x` | x86 filter: `-x+` always, `-x-` never, `-x` decide from the data (default) |
-| `-f` | overwrite the output without asking |
-| `-h`, `--help` | usage, exit 0 |
-| `-V`, `--version` | version, exit 0 |
-| `-0` … `-9` | accepted and **ignored**, as in BCM 1.65 (the digit after `-b`, `-j` or `-m` is theirs) |
+| `-x`, `-x+`, `-x-` | x86 filter: decide from the data (default), always, never |
+| `-j#`, `--threads=N` | threads, 0 to 256 (default 4, `0` one per processor) |
+| `-o FILE` | output name (one input) |
+| `--output-dir=DIR` | outputs in DIR |
+| `-c`, `--stdout` | write to standard output |
+| `-f`, `--force` | replace an existing output (never the input) |
+| `--multiple` | every argument is an input (for more than two) |
+| `--no-verify`, `--verify` | skip, or force, the check after compressing |
+| `--no-sync` | skip the fsync (faster, less safe on power loss) |
+| `--max-output=SIZE`, `--max-memory=SIZE` | limits for `x` and `t` (SIZE: bytes, or with `K`, `M`, `G`) |
+| `--clean-temps` | remove temporary files over an hour old left by killed runs |
+| `-n`, `--dry-run` | say what would be done, write nothing |
+| `-q`, `-qq` | no reports or warnings; `-qq`: no errors either |
+| `--json` | `info` as one JSON object per line |
+| `--color=`, `--progress=` | `auto` (default: only on a terminal), `always`, `never`; `--no-progress` |
+| `-0` … `-9` | accepted and **ignored**, as in BCM 1.65 |
 
-`-` as `infile` reads standard input; `-` as `outfile` writes standard output.
-
-## Output names
-
-With no `outfile`:
+## Inputs and output names
 
 | Operation | Input | Output |
 | --- | --- | --- |
 | compress | `file` | `file.bcm` |
 | decompress | `file.bcm` | `file` |
-| decompress | `file` (no `.bcm`) | refused (exit 1): give the output name. Up to 2.1, `file.out` |
+| decompress | `file` (no `.bcm`) | refused (exit 1): give `OUT` or `-o OUT` |
+
+- Two file arguments are `IN OUT`, as in 1.65; `OUT` may be `-`.
+- More than two need `--multiple` or `--output-dir` (otherwise exit 2).
+- With several files bcm goes on after one fails and exits 1 at the end.
+- Standard input (`-`) needs an output name or `--stdout`.
+
+## What a write guarantees
+
+- **Atomic.** The output is written to `.NAME.PID.bcmtmp` beside it, fsynced,
+  then renamed; the directory is fsynced too. An interrupted run (Ctrl+C,
+  kill, power loss) leaves no file under the final name, and Ctrl+C or SIGTERM
+  delete the temporary file. Without `-f` the rename never replaces a file.
+- **Verified.** `a` decodes the new stream and compares it byte by byte with
+  the input before the rename. A mismatch would be a bug in bcm-ex: nothing
+  is kept and the exit status is 3. This about doubles the time (one more
+  decompression; on 24.6 MB of text: `-m0` 2.9 → 5.9 s, `-m1` 7.3 → 14.3 s,
+  `-m2` 13.0 → 27.2 s); `--no-verify` skips it.
+- **Checked.** `x` checks the CRC-32 before the output gets its name; a
+  damaged stream leaves no output.
+- **Kept.** An existing output is replaced only with `-f`. On a terminal bcm
+  asks; anywhere else it refuses with exit 1.
+- **The input is never the output**: the same name, a hard link, a symlink,
+  or standard input redirected from it are refused, also with `-f`.
+- **Timestamps** of the input are copied to the output.
+- **Devices and FIFOs** (`/dev/null`, a named pipe, `NUL` on Windows) are
+  written in place, without a temporary file or `-f`: nothing is replaced.
+- **A file that changes while it is compressed** (a growing log) fails with
+  exit 1 and nothing is kept. A pipe given by name (`/dev/stdin`, `<(...)`)
+  cannot be read twice, so its output is checked by its CRC-32 instead.
 
 ## Exit status
 
 | Status | Meaning |
 | --- | --- |
-| 0 | success (for `-t`: the file is intact) |
-| 1 | a file could not be processed: missing, not a BCM stream, CRC error, damaged stream, output exists, output is the input |
-| 2 | usage error: unknown option, a value out of range, more than two file arguments, no output name for standard input |
-| 3 | reserved for an internal error (`This is a bug in bcm-ex ...`); not used yet |
-| 130, 143, 129, 141 | killed by SIGINT, SIGTERM, SIGHUP or SIGPIPE (128 + the signal, set by the system) |
+| 0 | success (for `t`: every file is intact) |
+| 1 | a file could not be processed: missing, not a BCM stream, CRC error, damaged, output exists, output is the input, over a `--max-*` limit |
+| 2 | usage error: unknown option, a value out of range, wrong number of files |
+| 3 | internal error: `This is a bug in bcm-ex`; please report it with `bcm -V` (see the [FAQ](FAQ)) |
+| 130, 143, 129, 141 | killed by SIGINT, SIGTERM, SIGHUP or SIGPIPE (128 + the signal) |
 
-Up to 2.1, usage errors also exited with 1; 2 is used since 2.1.1.
+Up to 2.1, usage errors also exited with 1; 2 is used since 2.1.1, 3 since 2.2.
 
-Nothing is written to standard output except a requested stream: messages and
-progress go to standard error. The last line, `X -> Y in Z sec`, gives the
-input and output sizes and the wall-clock time.
+## Messages and progress
+
+- Errors and warnings go to standard error as `bcm: FILE: message`.
+- The one-line report of each file goes to standard output, or to standard
+  error when the data goes to standard output. **Changed in 2.2**: up to 2.1.1
+  everything went to standard error. `-q` silences it.
+- A progress bar is drawn on standard error only when it is a terminal and
+  neither `-q` nor `--json` is given.
+- Colour only on a terminal, never with `NO_COLOR` or `TERM=dumb`; on Windows
+  only where the console accepts VT sequences (Windows 10 and later).
+- On Windows the arguments and file names are Unicode on any code page.
+
+## Info
+
+```console
+$ bcm info enwik8.bcm
+bcm: enwik8.bcm: BCM2 stream, mixing (-m1), no filter, 100 MB blocks (104857600 bytes), decoding needs about 704.6 MB, readable by bcm-ex 2.1 or newer, 20.6 MB
+$ bcm info --json enwik8.bcm
+{"file":"enwik8.bcm","size":20577437,"bcm":true,"format":"BCM2","method":1,"x86_filter":false,"block_size":104857600,"decode_memory":704643072,"needs":"bcm-ex 2.1"}
+```
+
+A file that is not a bcm stream is reported as such with exit 0; exit 1 only
+when a file cannot be read.
 
 ## The model
 
@@ -54,7 +144,8 @@ sizes, speeds and memory are in [Compression levels](Compression-levels).
 
 ```console
 $ bcm -m3 file
-Unknown method: use -m0, -m1 or -m2
+bcm: Unknown method: use -m0, -m1 or -m2
+Try 'bcm --help' for more information.
 ```
 
 A file written with `-m1` or `-m2` cannot be read by bcm-ex 2.0, which knows
@@ -63,8 +154,9 @@ only method 0. Use `-m0` when a 2.0 decoder has to read the output.
 ## Threads
 
 `-j#` sets the number of threads for the BWT when compressing and for the
-inverse BWT when decompressing. The default is 4 (or fewer, if the machine has
-fewer processors), `-j0` uses one per processor, and the range is 1 to 256.
+inverse BWT when decompressing (`--threads=N` is the same). The default is 4
+(or fewer, if the machine has fewer processors), `-j0` uses one per processor,
+and the range is 0 to 256.
 
 ```sh
 bcm -j8 file        # 8 threads
@@ -99,23 +191,19 @@ The choice is recorded in the stream, so decompressing never needs the flag.
 ## Verify a file
 
 ```sh
-bcm -t file.bcm          # decompress in memory, check the CRC, write nothing
-```
-
-Exit status is 0 when the file is intact and 1 when it is not, which is what you
-want in a script:
-
-```sh
-bcm -t backup.bcm || echo "backup.bcm is damaged"
+bcm t file.bcm           # decode in memory, check the CRC, write nothing
+bcm t *.bcm              # all of them; exit 1 if any is damaged
+bcm t backup.bcm || echo "backup.bcm is damaged"
 ```
 
 ## Pipes
 
-`-` means standard input or standard output:
+`-` means standard input or standard output, and `-c`/`--stdout` sends the
+output there:
 
 ```sh
-tar cf - dir | bcm -b64 - dir.tar.bcm
-bcm -d dir.tar.bcm - | tar xf -
+tar cf - dir | bcm a -b64 - -o dir.tar.bcm
+bcm x --stdout dir.tar.bcm | tar xf -
 ```
 
 bcm needs to know the input size to size its buffers, so when reading a pipe it
@@ -126,52 +214,47 @@ with `-b`.
 > shells. `cmd.exe`'s own pipes are text mode and cut the stream at the first
 > `0x1A`; that is a limitation of `cmd.exe`, not of bcm.
 
+`a --stdout` does not verify by default, because the stream is already gone
+when the check would end; it says so on standard error. `a --stdout --verify`
+writes the stream to a temporary file first, verifies it, and then copies it
+out. `x --stdout` writes while it decodes: a CRC error at the end gives exit 1
+and a warning that part of the output was already written.
+
 ## What 1.65 did
 
-Everything above that is not marked as new behaves as 1.65 did, including the
-exact messages:
-
-| Invocation | BCM 1.65 | bcm-ex |
+| Invocation | BCM 1.65 | bcm-ex 2.2 |
 | --- | --- | --- |
 | `bcm` | usage on stderr, exit 1 | same, exit 2 |
 | `bcm -b0 f` | `Block size is out of range`, exit 1 | same message, plus the valid range, exit 2 |
-| `bcm -b f` | `Block size is out of range`, exit 1 | same, exit 2 |
-| `bcm -b4096 f` | `Block size is out of range`, exit 1 | same, exit 2 |
-| `bcm -b16q f` | `Unknown option '-q'`, exit 1 | same, exit 2 |
 | `bcm -9 f` | compresses, ignores the level | same |
-| `bcm -t f` | `Unknown option '-t'`, exit 1 | verify and exit |
-| `bcm - x` | tries to open a file named `-` | standard input |
+| `bcm f` | compresses `f` | same, and verifies the output |
+| `bcm -d f.bcm` | decompresses | same |
+| `bcm -t f` | `Unknown option '-t'`, exit 1 | test |
+| `bcm - out` | tries to open a file named `-` | standard input |
+| `bcm a`, `bcm x` | compresses the file `a` or `x` | the command; use `./a` |
+| `bcm -b16q f` | `Unknown option '-q'`, exit 1 | quiet |
+| `bcm f f` | truncates `f` | refused, exit 1 |
 
 ## Notes
 
-- **`-b` needs its number in the same argument**: `-b16`, not `-b 16`. That is
-  1.65's parser and it is kept, so `-b 16` is refused (no number after `-b`).
-  `-j` and `-m` work the same way: `-j8`, `-m2`. Options can be combined in one
-  argument, as in `-m2b100`.
+- **`-b` needs its number in the same argument**: `-b16`, not `-b 16`, as in
+  1.65. `-j` and `-m` work the same way (`--threads=8` takes a separate value).
 - **The block size is in the stream.** You never pass it when decompressing.
-- **Timestamps.** When compressing or decompressing to a file, the input file's
-  modification time is copied to the output, as 1.65 did. If that fails,
-  bcm-ex reports it and continues; 1.65 exited with status 1 and left a
-  correctly written file behind, which can look like a failed compression.
-- **Overwriting.** Without `-f`, an existing output file prompts
-  `File '...' already exists. Overwrite (y/n)?` only when standard input is a
-  terminal (and not the data, `-`). Anywhere else, since 2.1.1, it is
-  refused at once with exit 1: up to 2.1 the prompt waited on standard input,
-  which hung scripts and, with `-` as the input, took its answer from the
-  first byte of the data. In a script, pass `-f`.
-- **The output is never the input.** Since 2.1.1, an output that is
-  the input file itself (the same name, a hard link or a symlink to it, or
-  standard input redirected from it) is refused with exit 1, also with `-f`.
-  bcm-ex 2.1 and BCM 1.65 truncated the input and wrote an empty stream.
+- **`--max-memory`** is checked against the header before anything is
+  allocated: about 5 bytes per block byte, one more block buffer with two or
+  more threads, plus the model (about 1 MB for `-m0`, 75 MB for `-m1`, 200 MB
+  for `-m2`).
 
 ## Examples
 
 ```sh
-bcm -b100 enwik8                  # enwik8 -> enwik8.bcm, 100 MB blocks
-bcm -m2 -b100 enwik8              # the stronger model
-bcm -m0 -j0 file                  # BCM's model, every processor
-bcm -d enwik8.bcm                 # back to enwik8
-bcm -t enwik8.bcm && echo intact  # verify only
-bcm -f a.tar a.tar.bcm            # no prompt
-cat file | bcm -b16 - -  > f.bcm  # pipe in, pipe out
+bcm a -b100 enwik8                  # enwik8 -> enwik8.bcm, 100 MB blocks, verified
+bcm a -m2 -b100 enwik8              # the stronger model
+bcm a -m0 -j0 file                  # BCM's model, every processor
+bcm x enwik8.bcm                    # back to enwik8
+bcm t enwik8.bcm && echo intact     # verify only
+bcm a --multiple -q *.log           # one .bcm per log
+bcm a --output-dir=/backup *.db     # outputs in /backup
+bcm x --max-memory=512M --max-output=10G untrusted.bcm
+bcm -f a.tar a.tar.bcm              # the classic syntax
 ```
