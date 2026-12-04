@@ -1,7 +1,5 @@
 # Using bcm
 
-> This page describes bcm-ex 2.2, not released yet. Release 2.1.1 understands only the classic syntax (`bcm [-d|-t] infile [outfile]`).
-
 ```
 bcm [command] [options] FILE...
 bcm [options] infile [outfile]          # the classic syntax, unchanged
