@@ -98,6 +98,18 @@ make CC=aarch64-linux-gnu-gcc CXX=aarch64-linux-gnu-g++ \
 verifies that all of them write the same bytes, with each of the three models,
 and can read each other's streams.
 
+## The library
+
+```sh
+make lib            # build/libbcmex.a: src/bcmex.cpp and libsais, without OpenMP
+make api-test       # build/api-test, its tests
+```
+
+To build it into another program, compile `src/bcmex.cpp` (C++11) with `src/`
+and `third_party/libsais` on the include path and link
+`third_party/libsais/libsais.c`. The interface is `src/bcmex.h`; the raw block
+it writes is described in [doc/STREAM.md](https://github.com/YadeWira/bcm-ex/blob/master/doc/STREAM.md).
+
 ## macOS
 
 ```sh

@@ -2,7 +2,9 @@
 
 | File | What it is |
 | --- | --- |
-| `src/bcm.cpp` | the compressor: BCM's model (method 0), arithmetic coder, container, threads |
+| `src/bcm.cpp` | the compressor: container, block loop, threads, file input and output |
+| `src/codec.h` | the codec (since 2.3): arithmetic coder, BCM's model (method 0), CRC, x86 detection, BWT calls; no globals, shared by the command line and the library |
+| `src/bcmex.h`, `src/bcmex.cpp` | the library (since 2.3): one block in memory, reentrant, no OpenMP; `make lib` |
 | `src/cli.h` | the command line (since 2.2): commands, options, atomic writes, verify, messages, progress, `info`, `bench`, `selftest` |
 | `src/sys.h` | the operating system (since 2.2): UTF-8 paths and wide APIs on Windows, exclusive create, rename without replacing, fsync, cancel handler, console colour and width |
 | `src/cm1.h` | the method 1 model, logistic mixing (`-m1`, the default) |

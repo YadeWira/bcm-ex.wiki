@@ -5,7 +5,8 @@ every push and they need nothing but a POSIX shell and the binary under test
 (Python 3 for the fuzzer).
 
 ```sh
-make check                              # the first three below
+make check                              # the library, then the first three below
+build/api-test                          # the library: raw blocks, threads, limits (since 2.3)
 sh tests/run-tests.sh ./bcm             # behaviour of the program
 sh tests/cli-tests.sh ./bcm             # the command line (since 2.2)
 sh tests/check-libsais.sh               # the vendored BWT still matches
@@ -48,6 +49,21 @@ Windows and macOS, on a native binary and on a cross-built one.
   script checks that first and says so instead of failing.
 
 Currently 173 checks.
+
+## `api-test`: the library keeps its contract
+
+Since 2.3, `tests/api-test.cpp` (620 checks) tests `src/bcmex.h` in every CI
+job, Windows included:
+
+- round trips of six samples with models 0, 1 and 2 and the x86 filter off,
+  on and decided;
+- the CRC-32 of each raw block is pinned, so every target, with SIMD or
+  without, writes the same bytes;
+- eight calls at once give the same blocks as one at a time;
+- `cap` and `out_cap`: exactly the size works, one byte less fails, and
+  nothing is written past them;
+- invalid arguments, and damaged blocks (bits flipped, cut short, fields
+  forced), which must be refused or decode within `out_cap`.
 
 ## `cli-tests.sh`: the command line keeps its contract
 
