@@ -44,7 +44,7 @@ value glued (`-b16`); the new ones take it apart (`-o FILE`, `--threads 8` or
 | `-m0`, `-m1`, `-m2` | model: BCM's, mixing (default), strong mixing |
 | `-b#` | block size in MB, 1 to 2047 (default 16) |
 | `-x`, `-x+`, `-x-` | x86 filter: decide from the data (default), always, never |
-| `-j#`, `--threads=N` | threads, 0 to 256 (default 4, `0` one per processor) |
+| `-j#`, `--threads=N` | threads, 0 to 256 (default 4, `0` one per processor up to 8) |
 | `-o FILE` | output name (one input) |
 | `--output-dir=DIR` | outputs in DIR |
 | `-c`, `--stdout` | write to standard output |
@@ -119,7 +119,8 @@ Up to 2.1, usage errors also exited with 1; 2 is used since 2.1.1, 3 since 2.2.
   neither `-q` nor `--json` is given.
 - Colour only on a terminal, never with `NO_COLOR` or `TERM=dumb`; on Windows
   only where the console accepts VT sequences (Windows 10 and later).
-- On Windows the arguments and file names are Unicode on any code page.
+- On Windows the arguments and file names are Unicode on any code page, and
+  paths longer than 260 characters work (since 2.2.1).
 
 ## Info
 
@@ -153,8 +154,9 @@ only method 0. Use `-m0` when a 2.0 decoder has to read the output.
 
 `-j#` sets the number of threads for the BWT when compressing and for the
 inverse BWT when decompressing (`--threads=N` is the same). The default is 4
-(or fewer, if the machine has fewer processors), `-j0` uses one per processor,
-and the range is 0 to 256.
+(or fewer, if the machine has fewer processors), `-j0` uses one per processor
+but at most 8 (since 2.2.1: past 8 the BWT gets no faster and the extra threads
+only spin), and the range is 0 to 256.
 
 ```sh
 bcm -j8 file        # 8 threads

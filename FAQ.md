@@ -57,7 +57,7 @@ and [Benchmarks](Benchmarks).
 
 **Is it multithreaded?**
 
-Partly, since 2.1. `-j#` (default 4, `-j0` one per processor) runs the BWT and
+Partly, since 2.1. `-j#` (default 4, `-j0` one per processor up to 8) runs the BWT and
 its inverse on several threads through libsais' OpenMP code, and with more
 than one block the BWT of the next block runs while the model codes the
 current one. The models themselves run on one thread, and they are most of the
