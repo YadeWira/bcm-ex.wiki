@@ -6,6 +6,7 @@ wrote. The details of each release are in [History](History#bcm-ex).
 
 | Version | Date | What changed | Format |
 | --- | --- | --- | --- |
+| [2.3.1](https://github.com/YadeWira/bcm-ex/releases/tag/v2.3.1) | 2026-12-04 | `doc/STREAM.md` now defines models 1 and 2 in full; the library returns `BCMEX_NO_MEMORY` (-2) when memory runs out, apart from a damaged block (-1). The command line is unchanged | `BCM2` unchanged; same bytes as 2.1 |
 | [2.3.0](https://github.com/YadeWira/bcm-ex/releases/tag/v2.3.0) | 2026-12-04 | The codec as a library: `src/bcmex.h` compresses and decompresses one block in memory (reentrant, no OpenMP, errors returned); `doc/STREAM.md` specifies the formats byte by byte. The command line is unchanged | `BCM2` unchanged; same bytes as 2.1. New: the raw block of the library |
 | [2.2.1](https://github.com/YadeWira/bcm-ex/releases/tag/v2.2.1) | 2026-12-04 | `-j0` uses at most 8 threads (more only spun: ten times the CPU, and slower); paths longer than 260 characters work on Windows (`\\?\` prefix) | `BCM2` unchanged; same bytes as 2.1 |
 | [2.2.0](https://github.com/YadeWira/bcm-ex/releases/tag/v2.2.0) | 2026-12-04 | The c-ex command line: `a`, `x`, `t`, `info`, `bench`, `selftest`; atomic writes (temporary file, fsync, rename); compression verified by decoding; several files per run; `-o`, `--output-dir`, `--stdout`, `--max-memory`, `--max-output`, `--json`, `-q`, progress bar; exit 3 for internal errors. The classic syntax still works | `BCM2` unchanged; same bytes as 2.1 |
